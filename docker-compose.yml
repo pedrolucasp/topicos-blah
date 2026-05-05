@@ -1,0 +1,31 @@
+services:
+  app:
+    build: ./src
+    environment:
+      MONGO_DB_URL: mongodb://mongo_user:password@mongo:27017/topicos_dev
+    volumes:
+      - ./src:/app
+      - /app/node_modules
+    ports:
+      - 3000:3000
+    env_file:
+      - src/.env.development
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: always
+
+  mongo:
+    image: mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo_user
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: topicos_dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  - mongo_data
