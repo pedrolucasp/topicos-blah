@@ -1,18 +1,17 @@
 services:
   app:
-    build: ./src
+    build: .
     environment:
       MONGO_DB_URL: mongodb://mongo_user:password@mongo:27017/topicos_dev
     volumes:
       - ./src:/app
       - /app/node_modules
     ports:
-      - 3000:3000
+      - 5000:5000
     env_file:
-      - src/.env.development
+      - .env.development
     depends_on:
-      mongo:
-        condition: service_healthy
+      - mongo
     restart: always
 
   mongo:
@@ -26,6 +25,7 @@ services:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+      - ./docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
 
 volumes:
-  - mongo_data
+  mongo_data:
