@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <title>Internet em Pelotas</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+
+  <style>
+    body {
+      background: #0f1115;
+      color: #e6e6e6;
+    }
+
+    svg {
+      width: 100%;
+      height: 500px;
+    }
+
+    .dot {
+      opacity: 0.75;
+      transition: 0.2s;
+    }
+
+    .dot:hover {
+      stroke: #000;
+      stroke-width: 2;
+      opacity: 1;
+    }
+
+    #tooltip {
+      position: absolute;
+      background: rgba(0,0,0,0.9);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(0,0);
+      white-space: nowrap;
+    }
+
+    .wrapper {
+      position: relative;
+    }
+  </style>
+</head>
+
+<body>
+<main class="container">
+  <h1>📡 Internet em Pelotas</h1>
+  <p>Velocidade vs número de assinantes por provedor</p>
+
+  <label>
+    Tecnologia
+    <select id="filtro">
+      <option value="">Todas</option>
+      <option value="HFC">HFC</option>
+      <option value="FIBRA">FIBRA</option>
+      <option value="FTTH">FTTH</option>
+      <option value="ETHERNET">ETHERNET</option>
+    </select>
+  </label>
+
+  <div class="wrapper">
+    <div id="chart"></div>
+    <div id="tooltip"></div>
+  </div>
+
+  <p id="insight"></p>
+</main>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<script>
+const svg = d3.select("#chart").append("svg")
+const tooltip = d3.select("#tooltip")
+
+const margin = { top: 20, right: 20, bottom: 40, left: 60 }
+const width = 800
+const height = 500
+
+const g = svg.append("g")
+  .attr("transform", `translate(${margin.left},${margin.top})`)
+
+const x = d3.scaleLinear()
+  .range([0, width - margin.left - margin.right])
+
+const y = d3.scaleLog()
+  .range([height - margin.top - margin.bottom, 0])
+
+const r = d3.scaleSqrt()
+  .range([4, 22])
+
+function load() {
+  const tecnologia = document.getElementById("filtro").value
+
+  fetch(`/api/scatter?tecnologia=${tecnologia}`)
+    .then(r => r.json())
+    .then(data => {
+
+      // --- parse + proteção log ---
+      data.forEach(d => {
+        d.velocidade = +d.velocidade
+        d.qt = Math.max(1, +d.qt)
+      })
+
+      // --- domínios ---
+      x.domain([0, d3.max(data, d => d.velocidade)]).nice()
+
+      y.domain([
+        d3.min(data, d => d.qt),
+        d3.max(data, d => d.qt)
+      ]).nice()
+
+      r.domain([0, d3.max(data, d => d.qt)])
+
+      g.selectAll("*").remove()
+
+      // --- eixo X ---
+      g.append("g")
+        .attr("transform", `translate(0,${y.range()[0]})`)
+        .call(d3.axisBottom(x))
+
+      // --- eixo Y (log) ---
+      g.append("g")
+        .call(d3.axisLeft(y).ticks(5, "~s"))
+
+      // --- pontos ---
+      g.selectAll("circle")
+        .data(data)
+        .enter()
+        .append("circle")
+        .attr("class", "dot")
+        .attr("cx", d => x(d.velocidade))
+        .attr("cy", d => y(d.qt))
+        .attr("r", 0)
+        .attr("fill", d => {
+          if (d.tecnologia === "HFC") return "#ff6b6b"
+          if (d.tecnologia === "FIBRA") return "#4dabf7"
+          return "#999"
+        })
+        .on("mouseover", (event, d) => {
+          tooltip
+            .style("opacity", 1)
+            .html(`
+              <strong>${d.empresa}</strong><br/>
+              ${d.tecnologia}<br/>
+              ⚡ ${d.velocidade} Mbps<br/>
+              👥 ${d.qt.toLocaleString()} assinantes
+            `)
+        })
+        .on("mousemove", (event) => {
+          const [xPos, yPos] = d3.pointer(event)
+
+          tooltip
+            .style("left", (xPos + 20) + "px")
+            .style("top", (yPos + 20) + "px")
+        })
+        .on("mouseout", () => {
+          tooltip.style("opacity", 0)
+        })
+        .transition()
+        .duration(400)
+        .attr("r", d => r(d.qt))
+
+      // --- insight mais lixo possivel ---
+      const avgSpeed = d3.mean(data, d => d.velocidade)
+
+      document.getElementById("insight").innerText =
+        avgSpeed > 100
+          ? "🚀 Pelotas tá voando — velocidades altas dominando"
+          : "🐢 Ainda tem bastante plano lento no mercado"
+    })
+}
+
+document.getElementById("filtro")
+  .addEventListener("change", load)
+
+load()
+</script>
+
+</body>
+</html>
